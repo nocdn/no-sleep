@@ -16,11 +16,37 @@
   "commands": [
     {
       "name": "toggle-no-sleeping",
-      "title": "Toggle No Sleep",
+      "title": "No Sleep",
       "subtitle": "Off",
-      "description": "Toggle whether the Mac sleeps when the lid is closed. Requires administrator access (uses pmset disablesleep).",
+      "description": "Prevent your Mac from sleeping with the lid closed for a set duration. Requires administrator access (uses pmset disablesleep).",
       "mode": "no-view",
-      "interval": "5m"
+      "interval": "5m",
+      "arguments": [
+        {
+          "name": "duration",
+          "placeholder": "Duration",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "unit",
+          "placeholder": "Unit",
+          "type": "dropdown",
+          "required": true,
+          "data": [
+            { "title": "Minutes", "value": "minutes" },
+            { "title": "Hours", "value": "hours" },
+            { "title": "Seconds", "value": "seconds" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "enable-sleeping",
+      "title": "Enable Sleeping",
+      "subtitle": "Clears all no lid sleep timers",
+      "description": "Immediately re-enable lid sleeping and clear any active no-sleep timers. Requires administrator access.",
+      "mode": "no-view"
     }
   ],
   "dependencies": {

@@ -1,62 +1,88 @@
-import { LaunchType, environment, showHUD, updateCommandMetadata } from "@raycast/api";
-import { exec } from "node:child_process";
+import { LaunchProps, LaunchType, LocalStorage, environment, showHUD, updateCommandMetadata } from "@raycast/api";
+import { exec, spawn } from "node:child_process";
+import { writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
 
 const execAsync = promisify(exec);
 
-/**
- * Reads the current value of `SleepDisabled` from `pmset`.
- *
- * `SleepDisabled` is the kernel-level flag that controls whether macOS will
- * sleep when the lid is closed. It only appears in `pmset -g` output once it
- * has been explicitly set, so absence of the line means it is `0`.
- */
 async function isSleepDisabled(): Promise<boolean> {
   const { stdout } = await execAsync("/usr/bin/pmset -g");
   const match = stdout.match(/SleepDisabled\s+(\d)/);
   return match ? match[1] === "1" : false;
 }
 
-/**
- * Toggles the `disablesleep` setting via `pmset`. This is the only reliable
- * way to keep a MacBook awake with the lid closed (works on macOS Tahoe).
- *
- * `pmset` requires root, so we shell out via AppleScript so macOS shows its
- * native authorization prompt instead of failing on a missing password.
- */
-async function setSleepDisabled(disabled: boolean): Promise<void> {
-  const value = disabled ? 1 : 0;
-  const script = `do shell script "/usr/bin/pmset -a disablesleep ${value}" with administrator privileges with prompt "No Sleep needs administrator access to change the lid-close sleep behavior."`;
-  await execAsync(`/usr/bin/osascript -e '${script}'`);
+function formatEndTime(date: Date): string {
+  const now = new Date();
+  const isSameDay =
+    date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth() && date.getDate() === now.getDate();
+
+  const time = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  if (isSameDay) {
+    return time;
+  }
+  const dateStr = date.toLocaleDateString([], { month: "short", day: "numeric" });
+  return `${dateStr}, ${time}`;
 }
 
-function subtitleFor(disabled: boolean): string {
-  return disabled ? "On" : "Off";
-}
-
-export default async function Command() {
-  // When the command runs in the background (interval refresh) we only sync
-  // the subtitle so it reflects the real state, even if the user changed it
-  // outside of Raycast.
+export default async function Command(props: LaunchProps<{ arguments: Arguments.ToggleNoSleeping }>) {
   if (environment.launchType === LaunchType.Background) {
-    const current = await isSleepDisabled();
-    await updateCommandMetadata({ subtitle: subtitleFor(current) });
+    const disabled = await isSleepDisabled();
+    if (!disabled) {
+      await LocalStorage.removeItem("no-sleep-end-time");
+      await updateCommandMetadata({ subtitle: "Off" });
+      return;
+    }
+
+    const endTimeStr = await LocalStorage.getItem<string>("no-sleep-end-time");
+    if (endTimeStr) {
+      const endTime = new Date(endTimeStr);
+      if (endTime > new Date()) {
+        await updateCommandMetadata({ subtitle: `On, until ${formatEndTime(endTime)}` });
+        return;
+      }
+    }
+    await updateCommandMetadata({ subtitle: "On" });
     return;
   }
 
-  try {
-    const current = await isSleepDisabled();
-    const next = !current;
-    await setSleepDisabled(next);
-    await updateCommandMetadata({ subtitle: subtitleFor(next) });
-    await showHUD(next ? "Mac will NOT sleep" : "Mac will sleep");
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    // -128 is the AppleScript "user cancelled" code.
-    if (/User canceled|-128/.test(message)) {
-      await showHUD("Cancelled");
-      return;
-    }
-    await showHUD(`❌ Failed to toggle: ${message.split("\n")[0].slice(0, 120)}`);
+  const { duration, unit } = props.arguments;
+
+  const num = parseInt(duration, 10);
+  if (isNaN(num) || num <= 0) {
+    await showHUD("Duration must be a positive number");
+    return;
   }
+
+  let multiplier: number;
+  switch (unit) {
+    case "seconds":
+      multiplier = 1;
+      break;
+    case "minutes":
+      multiplier = 60;
+      break;
+    case "hours":
+      multiplier = 3600;
+      break;
+    default:
+      await showHUD("Invalid unit");
+      return;
+  }
+
+  const totalSeconds = num * multiplier;
+  const endTime = new Date(Date.now() + totalSeconds * 1000);
+  const sessionId = String(Date.now());
+
+  await writeFile("/tmp/no-sleep-session", sessionId).catch(() => {});
+
+  const shellCmd = `/usr/bin/pmset -a disablesleep 1 && /bin/sleep ${totalSeconds} && [ "$(cat /tmp/no-sleep-session 2>/dev/null)" = "${sessionId}" ] && /usr/bin/pmset -a disablesleep 0`;
+  const script = `do shell script "${shellCmd}" with administrator privileges with prompt "No Sleep needs administrator access to prevent sleep for ${num} ${unit}."`;
+
+  spawn("/usr/bin/osascript", ["-e", script], {
+    detached: true,
+    stdio: "ignore",
+  }).unref();
+
+  await LocalStorage.setItem("no-sleep-end-time", endTime.toISOString());
+  await showHUD(`No sleep until ${formatEndTime(endTime)}`);
 }
