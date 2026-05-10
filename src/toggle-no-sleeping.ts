@@ -38,6 +38,24 @@ function formatEndTime(date: Date): string {
   return `${dateStr}, ${time}`;
 }
 
+function formatRemainingTime(endTime: Date): string {
+  const remainingMinutes = Math.max(1, Math.ceil((endTime.getTime() - Date.now()) / 60000));
+  const hours = Math.floor(remainingMinutes / 60);
+  const minutes = remainingMinutes % 60;
+
+  if (hours > 0 && minutes > 0) {
+    return `${hours}h ${minutes}m left`;
+  }
+  if (hours > 0) {
+    return `${hours}h left`;
+  }
+  return `${minutes}m left`;
+}
+
+function formatActiveSubtitle(endTime: Date): string {
+  return `On, ${formatRemainingTime(endTime)}, until ${formatEndTime(endTime)}`;
+}
+
 export default async function Command(props: LaunchProps<{ arguments: Arguments.ToggleNoSleeping }>) {
   await log("No Sleep command started", {
     arguments: props.arguments,
@@ -66,13 +84,24 @@ export default async function Command(props: LaunchProps<{ arguments: Arguments.
     await log("Read stored no-sleep end time during background refresh", { endTimeStr });
     if (endTimeStr) {
       const endTime = new Date(endTimeStr);
-      await log("Parsed stored no-sleep end time", { endTime: endTime.toISOString(), now: new Date().toISOString() });
-      const subtitle = `On, until ${formatEndTime(endTime)}`;
+      const now = new Date();
+      await log("Parsed stored no-sleep end time", { endTime: endTime.toISOString(), now: now.toISOString() });
+      if (endTime <= now) {
+        await log("Stored no-sleep end time is expired during background refresh; clearing stored end time");
+        await LocalStorage.removeItem("no-sleep-end-time");
+        await updateCommandMetadata({ subtitle: "Disabled" });
+        await log("Updated No Sleep subtitle", { subtitle: "Disabled", expired: true });
+        return;
+      }
+
+      const subtitle = formatActiveSubtitle(endTime);
       await updateCommandMetadata({ subtitle });
-      await log("Updated No Sleep subtitle", { subtitle, expired: endTime <= new Date() });
+      await log("Updated No Sleep subtitle", { subtitle, expired: false });
       return;
     }
-    await log("SleepDisabled is active but there is no stored end time; using Disabled subtitle to avoid an unsupported On-only state");
+    await log(
+      "SleepDisabled is active but there is no stored end time; using Disabled subtitle to avoid an unsupported On-only state",
+    );
     await updateCommandMetadata({ subtitle: "Disabled" });
     await log("Updated No Sleep subtitle", { subtitle: "Disabled" });
     return;
@@ -108,7 +137,14 @@ export default async function Command(props: LaunchProps<{ arguments: Arguments.
   const totalSeconds = num * multiplier;
   const endTime = new Date(Date.now() + totalSeconds * 1000);
   const sessionId = String(Date.now());
-  await log("Computed no-sleep session", { num, unit, multiplier, totalSeconds, endTime: endTime.toISOString(), sessionId });
+  await log("Computed no-sleep session", {
+    num,
+    unit,
+    multiplier,
+    totalSeconds,
+    endTime: endTime.toISOString(),
+    sessionId,
+  });
 
   try {
     await writeFile(sessionFilePath, sessionId);
@@ -160,7 +196,7 @@ export default async function Command(props: LaunchProps<{ arguments: Arguments.
     return;
   }
 
-  const subtitle = `On, until ${formatEndTime(endTime)}`;
+  const subtitle = formatActiveSubtitle(endTime);
   await updateCommandMetadata({ subtitle });
   await log("Updated No Sleep subtitle after user launch", { subtitle });
 

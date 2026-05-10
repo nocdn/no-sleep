@@ -14,11 +14,14 @@ macOS shows its standard administrator-password prompt the first time.
 
 The command's subtitle in Raycast's root search reflects the current state:
 
-- **On** — Mac will stay awake when the lid is closed
-- **Off** — Mac will sleep when the lid is closed (default)
+- **On, 23m left, until 14:30** — Mac will stay awake when the lid is closed
+- **Disabled** — Mac will sleep when the lid is closed (default)
 
 The subtitle is also refreshed in the background every minute so it stays
 accurate even if you change the setting from the Terminal.
+
+Use **Reset No Sleep State** if the stored timer state gets out of sync. It
+clears the stored timer/session state and forces lid sleeping back on.
 
 ## Caveats
 

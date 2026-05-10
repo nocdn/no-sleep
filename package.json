@@ -47,6 +47,13 @@
       "subtitle": "Clear all no-sleep timers",
       "description": "Immediately re-enable lid sleeping and clear any active no-sleep timers. Requires administrator access.",
       "mode": "no-view"
+    },
+    {
+      "name": "reset-no-sleep-state",
+      "title": "Reset No Sleep State",
+      "subtitle": "Recover from stale state",
+      "description": "Clear stored no-sleep state and force lid sleeping back on. Requires administrator access.",
+      "mode": "no-view"
     }
   ],
   "dependencies": {
