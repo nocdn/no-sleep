@@ -17,7 +17,7 @@ The command's subtitle in Raycast's root search reflects the current state:
 - **On** — Mac will stay awake when the lid is closed
 - **Off** — Mac will sleep when the lid is closed (default)
 
-The subtitle is also refreshed in the background every 5 minutes so it stays
+The subtitle is also refreshed in the background every minute so it stays
 accurate even if you change the setting from the Terminal.
 
 ## Caveats
