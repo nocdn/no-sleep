@@ -1,4 +1,4 @@
-import { LocalStorage, environment, showToast, Toast } from "@raycast/api";
+import { LaunchType, LocalStorage, environment, launchCommand, showToast, Toast } from "@raycast/api";
 import { exec } from "node:child_process";
 import { unlink } from "node:fs/promises";
 import { promisify } from "node:util";
@@ -43,6 +43,13 @@ export default async function Command() {
     await log("pmset after resetting no-sleep state", { stdout, stderr });
   } catch (error) {
     await logError("Failed to read pmset after resetting no-sleep state", error);
+  }
+
+  try {
+    await launchCommand({ name: "toggle-no-sleeping", type: LaunchType.Background });
+    await log("Launched No Sleep background refresh after resetting no-sleep state");
+  } catch (error) {
+    await logError("Failed to launch No Sleep background refresh after resetting no-sleep state", error);
   }
 
   await showToast({ style: Toast.Style.Success, title: "No Sleep state reset" });

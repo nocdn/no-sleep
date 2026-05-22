@@ -1,4 +1,4 @@
-import { LocalStorage, environment, showToast, Toast } from "@raycast/api";
+import { LaunchType, LocalStorage, environment, launchCommand, showToast, Toast } from "@raycast/api";
 import { exec } from "node:child_process";
 import { unlink } from "node:fs/promises";
 import { promisify } from "node:util";
@@ -50,6 +50,13 @@ export default async function Command() {
     await log("pmset after enabling sleeping", { stdout, stderr });
   } catch (error) {
     await logError("Failed to read pmset after enabling sleeping", error);
+  }
+
+  try {
+    await launchCommand({ name: "toggle-no-sleeping", type: LaunchType.Background });
+    await log("Launched No Sleep background refresh after enabling sleeping");
+  } catch (error) {
+    await logError("Failed to launch No Sleep background refresh after enabling sleeping", error);
   }
 
   await showToast({ style: Toast.Style.Success, title: "Mac will sleep" });

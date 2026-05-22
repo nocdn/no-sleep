@@ -16,7 +16,7 @@
   "commands": [
     {
       "name": "toggle-no-sleeping",
-      "title": "No Sleep",
+      "title": "Stop Lid Sleep",
       "subtitle": "Disabled",
       "description": "Prevent your Mac from sleeping with the lid closed for a set duration. Requires administrator access (uses pmset disablesleep).",
       "mode": "no-view",
